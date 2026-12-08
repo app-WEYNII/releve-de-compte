@@ -22,7 +22,7 @@ const BYPASS = [
 ];
 
 // CDN dont les URL sont versionnées : le contenu d'une URL ne change pas, on peut servir le cache d'abord.
-const CDN = /^https:\/\/(cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com|fonts\.googleapis\.com|fonts\.gstatic\.com|www\.gstatic\.com\/firebasejs)\//;
+const CDN = /^https:\/\/(cdn\.sheetjs\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com|fonts\.googleapis\.com|fonts\.gstatic\.com|www\.gstatic\.com\/firebasejs)\//;
 const estCDN = url => CDN.test(url) && !BYPASS.some(rx => rx.test(url));
 
 // Délai max par requête CDN pendant l'installation : un CDN qui ne répond pas ne bloque pas l'installation.
