@@ -1,6 +1,9 @@
-// Incrémente VERSION à CHAQUE déploiement pour forcer la mise à jour.
-const VERSION = 'v11';
-const CACHE = 'mes-finances-' + VERSION;
+// Service worker réseau d'abord : toutes les requêtes same-origin passent par le réseau,
+// le cache ne sert qu'hors ligne. Une mise à jour poussée sur GitHub arrive à la prochaine ouverture.
+// VERSION sert seulement à nettoyer les anciens caches : plus besoin de l'incrémenter pour qu'une mise à jour arrive.
+const VERSION = 'v12';
+const PREFIX = 'mes-finances-';
+const CACHE = PREFIX + VERSION;
 const PRECACHE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -14,7 +17,9 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)));
+    // Toutes les PWA partagent l'origine app-weynii.github.io (donc le même Cache Storage) :
+    // on ne purge que les caches de CETTE app, jamais ceux des autres.
+    await Promise.all(keys.filter(k => k.startsWith(PREFIX) && k !== CACHE).map(k => caches.delete(k)));
     await self.clients.claim();
   })());
 });
@@ -22,15 +27,13 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
-  if (new URL(req.url).origin !== self.location.origin) return; // CDN (React, XLSX) : réseau direct
-  if (req.mode === 'navigate') {
-    // Réseau d'abord : les mises à jour arrivent tout de suite
-    e.respondWith(fetch(req).then(r => {
-      const copy = r.clone(); caches.open(CACHE).then(c => c.put('./index.html', copy)); return r;
-    }).catch(() => caches.match('./index.html')));
-    return;
-  }
-  e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => {
-    const copy = r.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return r;
-  })));
+  if (new URL(req.url).origin !== self.location.origin) return; // CDN, polices, API : réseau direct
+  const nav = req.mode === 'navigate';
+  // cache: 'no-cache' revalide auprès du serveur (sinon GitHub Pages laisse le navigateur garder ~10 min).
+  // Une requête navigate ne peut pas être recréée avec des options : on passe par son URL.
+  const net = nav ? fetch(req.url, { cache: 'no-cache' }) : fetch(req, { cache: 'no-cache' });
+  e.respondWith(net.then(r => {
+    if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(nav ? './index.html' : req, copy)); }
+    return r;
+  }).catch(() => caches.match(nav ? './index.html' : req)));
 });
